@@ -14,10 +14,9 @@ License:	BSD-style
 Group:		System/Libraries
 URL:		https://www.zetetic.net/sqlcipher/
 Source0:	https://github.com/sqlcipher/sqlcipher/archive/v%{version}/%{name}-%{version}.tar.gz
-BuildRequires:	autoconf
-BuildRequires:	automake
-BuildRequires:	libtool-base
-BuildRequires:	slibtool
+# autosetup rejects %configure's --target on a native build
+%define noconftarget 1
+
 BuildRequires:	make
 BuildRequires:	pkgconfig(openssl)
 BuildRequires:	pkgconfig(readline)
@@ -64,21 +63,38 @@ files.
 %autosetup -p1
 
 %build
-export CFLAGS="%optflags -DSQLITE_HAS_CODEC"
-%configure --disable-static --disable-tcl --enable-tempstore=yes
+# 4.17 uses SQLite's autosetup. Codec init, the OpenSSL provider, and a
+# libsqlcipher soname are required; the default install names are sqlite3.
+export CFLAGS="%{build_cflags} -DSQLITE_HAS_CODEC -DSQLITE_EXTRA_INIT=sqlcipher_extra_init -DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown"
+export LDFLAGS="%{build_ldflags} -lcrypto -Wl,-soname,lib%{name}.so.%{major}"
+%configure \
+	--disable-tcl \
+	--with-tempstore=yes \
+	--dll-basename=lib%{name}
 %make_build
 
 %install
 %make_install
 
 rm -f %{buildroot}%{_libdir}/*.la
+mv %{buildroot}%{_bindir}/sqlite3 %{buildroot}%{_bindir}/%{name}
+mkdir -p %{buildroot}%{_includedir}/%{name}
+mv %{buildroot}%{_includedir}/*.h %{buildroot}%{_includedir}/%{name}/
+mv %{buildroot}%{_libdir}/pkgconfig/sqlite3.pc %{buildroot}%{_libdir}/pkgconfig/%{name}.pc
+sed -i \
+	-e 's/^Name: SQLite/Name: SQLCipher/' \
+	-e 's/-lsqlite3/-l%{name}/' \
+	-e 's|^Cflags: -I\${includedir}|Cflags: -I\${includedir}/%{name}|' \
+	-e 's/^Libs.private:.*/& -lcrypto/' \
+	%{buildroot}%{_libdir}/pkgconfig/%{name}.pc
+mv %{buildroot}%{_mandir}/man1/sqlite3.1 %{buildroot}%{_mandir}/man1/%{name}.1
 
 %files
 %{_bindir}/%{name}
+%{_mandir}/man1/%{name}.1*
 
 %files -n %{libname}
-%{_libdir}/lib%{name}.so.%{major}
-%{_libdir}/lib%{name}.so.%{major}.*
+%{_libdir}/lib%{name}.so.*
 
 %files -n %{develname}
 %doc CHANGELOG.md README.md LICENSE
