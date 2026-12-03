@@ -98,7 +98,8 @@ mv %{buildroot}%{_mandir}/man1/sqlite3.1 %{buildroot}%{_mandir}/man1/%{name}.1
 %{_libdir}/lib%{name}.so.*
 
 %files -n %{develname}
-%doc CHANGELOG.md README.md LICENSE
+%license LICENSE.md LICENSE.txt
+%doc CHANGELOG.md README.md
 %{_includedir}/%{name}
 %{_libdir}/lib%{name}.so
 %{_libdir}/pkgconfig/%{name}.pc
